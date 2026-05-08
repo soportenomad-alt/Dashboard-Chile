@@ -1,0 +1,22 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isBackofficeChile() {
+      return request.auth != null &&
+        request.auth.token.email in [
+          "log.mx@nomadgenetics.com",
+          "backoffice@nomadgenetics.com",
+          "backoffice@sanaresalud.com",
+          "kam3@sanaresalud.com"
+        ];
+    }
+
+    match /cotizaciones/{docId} {
+      allow read: if isBackofficeChile();
+      allow create: if true;
+      allow update, delete: if isBackofficeChile();
+    }
+  }
+}

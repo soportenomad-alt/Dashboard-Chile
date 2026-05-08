@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dashboard Cotizaciones | Nomad Chile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+  <style>
+    :root{
+      --bg:#f6f8fb;--card:#fff;--ink:#172033;--muted:#667085;--line:#e7ebf2;
+      --primary:#123c69;--primary2:#1f6feb;--ok:#027a48;--warn:#b54708;--bad:#b42318;
+      --shadow:0 18px 45px rgba(16,24,40,.08);--radius:22px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:var(--ink);
+      background:
+        radial-gradient(circle at 10% 0%, rgba(31,111,235,.10), transparent 35%),
+        radial-gradient(circle at 85% 10%, rgba(18,60,105,.10), transparent 30%),
+        var(--bg);
+    }
+    .shell{max-width:1480px;margin:0 auto;padding:26px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+    .brand{display:flex;align-items:center;gap:14px}
+    .logo{width:58px;height:58px;border-radius:18px;background:linear-gradient(145deg,var(--primary),var(--primary2));display:grid;place-items:center;color:#fff;font-weight:800;box-shadow:var(--shadow)}
+    h1{font-size:28px;line-height:1.1;margin:0}.subtitle{margin:5px 0 0;color:var(--muted);font-size:14px}
+    .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .pill{display:inline-flex;align-items:center;gap:8px;background:#eef6ff;color:#174ea6;border:1px solid #dbeafe;padding:10px 14px;border-radius:999px;font-weight:700;font-size:13px}
+    .pill.ok{background:#ecfdf3;color:#027a48;border-color:#bbf7d0}.pill.bad{background:#fef3f2;color:#b42318;border-color:#fecaca}.pill.warn{background:#fffaeb;color:#b54708;border-color:#fedf89}
+    .btn{height:42px;border:0;border-radius:14px;padding:0 16px;font-weight:800;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+    .btn-primary{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff}.btn-light{background:#fff;color:var(--primary);border:1px solid var(--line)}.btn-danger{background:#fff;color:var(--bad);border:1px solid #fecaca}
+    .btn:hover{transform:translateY(-1px)}.hidden{display:none!important}
+    .card{background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border:1px solid rgba(231,235,242,.9);border-radius:var(--radius);box-shadow:var(--shadow)}
+    .config{margin:16px 0;padding:16px}.config-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px}
+    label{font-size:12px;font-weight:800;color:#344054;margin-bottom:6px;display:block}
+    input,select{width:100%;height:42px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:#fff;color:var(--ink);outline:none;font-family:inherit}
+    input:focus,select:focus{border-color:var(--primary2);box-shadow:0 0 0 4px rgba(31,111,235,.10)}
+    .hint{font-size:12px;color:var(--muted);line-height:1.5;margin-top:8px}
+    .diagnostic{padding:14px 16px;margin:16px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .diag-item{border:1px solid var(--line);border-radius:16px;padding:11px;background:#fff}
+    .diag-label{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.04em}.diag-value{font-size:13px;margin-top:5px;font-weight:700;word-break:break-word}
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0}.kpi{padding:18px}.kpi .label{color:var(--muted);font-size:13px;font-weight:700}.kpi .value{font-size:28px;font-weight:800;margin-top:8px}.kpi .small{font-size:12px;color:var(--muted);margin-top:4px}
+    .toolbar{padding:16px;display:grid;grid-template-columns:1.3fr .8fr .8fr .7fr auto auto;gap:12px;align-items:end;margin:16px 0}
+    .table-card{overflow:hidden}.table-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}.table-title{font-weight:800}.status{font-size:12px;color:var(--muted)}
+    .table-wrap{overflow:auto;max-height:64vh}table{width:100%;border-collapse:separate;border-spacing:0;min-width:1300px}
+    th{position:sticky;top:0;z-index:2;background:#f8fafc;color:#1d2939;font-size:12px;text-transform:uppercase;letter-spacing:.04em;text-align:left;padding:12px;border-bottom:1px solid var(--line)}
+    td{padding:12px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}tr:hover td{background:#fbfdff}
+    .badge{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#f2f4f7;color:#344054}.badge.ok{background:#ecfdf3;color:#027a48}.badge.warn{background:#fffaeb;color:#b54708}.badge.danger{background:#fef3f2;color:#b42318}
+    .empty{padding:36px;text-align:center;color:var(--muted);line-height:1.6}.toast{position:fixed;right:22px;bottom:22px;background:#101828;color:#fff;padding:14px 16px;border-radius:16px;box-shadow:var(--shadow);display:none;max-width:520px;font-size:13px;z-index:10}
+    @media(max-width:1080px){.grid,.diagnostic{grid-template-columns:1fr 1fr}.toolbar,.config-grid{grid-template-columns:1fr 1fr}.topbar{align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}}
+    @media(max-width:620px){.shell{padding:16px}.grid,.toolbar,.config-grid,.diagnostic{grid-template-columns:1fr}h1{font-size:23px}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">NG</div>
+        <div>
+          <h1>Dashboard de Cotizaciones</h1>
+          <p class="subtitle">Firebase Chile · cotizador-nomad-chile · colección cotizaciones</p>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="pill" id="userPill">Usuario no autenticado</div>
+        <div class="pill warn" id="connectionPill">Esperando conexión</div>
+        <button class="btn btn-primary" id="loginBtn">Ingresar con Google</button>
+        <button class="btn btn-danger hidden" id="logoutBtn">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <section class="card config">
+      <div class="config-grid">
+        <div>
+          <label>Proyecto Firebase</label>
+          <input value="cotizador-nomad-chile" readonly />
+          <div class="hint">Conexión fija al Firebase de Chile.</div>
+        </div>
+        <div>
+          <label>Colección de Firestore</label>
+          <input id="collectionName" value="cotizaciones" />
+          <div class="hint">En tu captura aparece como cotizaciones.</div>
+        </div>
+        <div>
+          <label>Ordenar por fecha</label>
+          <select id="dateField">
+            <option value="" selected>No ordenar</option>
+            <option value="createdAtLocal">createdAtLocal</option>
+            <option value="fecha">fecha</option>
+            <option value="createdAt">createdAt</option>
+            <option value="fechaCreacion">fechaCreacion</option>
+            <option value="updatedAt">updatedAt</option>
+          </select>
+          <div class="hint">Por defecto no ordena para evitar 0 registros.</div>
+        </div>
+        <div>
+          <label>Límite</label>
+          <select id="limitRows">
+            <option value="100">100</option>
+            <option value="300" selected>300</option>
+            <option value="500">500</option>
+            <option value="1000">1000</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="card diagnostic">
+      <div class="diag-item"><div class="diag-label">Proyecto</div><div class="diag-value">cotizador-nomad-chile</div></div>
+      <div class="diag-item"><div class="diag-label">Colección</div><div class="diag-value" id="diagCollection">cotizaciones</div></div>
+      <div class="diag-item"><div class="diag-label">Usuario</div><div class="diag-value" id="diagUser">No autenticado</div></div>
+      <div class="diag-item"><div class="diag-label">Resultado</div><div class="diag-value" id="diagResult">Pendiente</div></div>
+    </section>
+
+    <section class="grid">
+      <div class="card kpi"><div class="label">Cotizaciones</div><div class="value" id="kpiTotal">0</div><div class="small">Registros cargados</div></div>
+      <div class="card kpi"><div class="label">Monto total</div><div class="value" id="kpiAmount">$0</div><div class="small">Suma detectada</div></div>
+      <div class="card kpi"><div class="label">Pacientes / clientes</div><div class="value" id="kpiPatients">0</div><div class="small">Únicos detectados</div></div>
+      <div class="card kpi"><div class="label">Estatus más común</div><div class="value" id="kpiStatus">—</div><div class="small">Según etapa / estado</div></div>
+    </section>
+
+    <section class="card toolbar">
+      <div><label>Buscar</label><input id="searchInput" placeholder="Paciente, médico, folio, prueba, correo..." /></div>
+      <div><label>Desde</label><input id="dateFrom" type="date" /></div>
+      <div><label>Hasta</label><input id="dateTo" type="date" /></div>
+      <div><label>Estatus</label><select id="statusFilter"><option value="">Todos</option></select></div>
+      <button class="btn btn-light" id="reloadBtn">Actualizar</button>
+      <button class="btn btn-primary" id="excelBtn">Descargar Excel</button>
+    </section>
+
+    <section class="card table-card">
+      <div class="table-head">
+        <div class="table-title">Detalle de cotizaciones</div>
+        <div class="status" id="rowStatus">0 de 0 registros</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr id="tableHead"></tr></thead>
+          <tbody id="tableBody"><tr><td class="empty">Inicia sesión y presiona “Actualizar”.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+  import { getFirestore, collection, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBXahr2H4b47gxzUw0u048727J53lEXmdM",
+    authDomain: "cotizador-nomad-chile.firebaseapp.com",
+    projectId: "cotizador-nomad-chile",
+    storageBucket: "cotizador-nomad-chile.firebasestorage.app",
+    messagingSenderId: "80153930609",
+    appId: "1:80153930609:web:e50ae1a6ff16694717e4d0"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const provider = new GoogleAuthProvider();
+
+  let currentUser = null;
+  let rawRows = [];
+  let filteredRows = [];
+  let currentColumns = [];
+
+  const priorityColumns = [
+    "id","folio","fecha","createdAtLocal",
+    "paciente","medico","institucion","contacto","emailMed","emailPac","notas",
+    "items_resumen","items_cantidad","items_total",
+    "subtotal","iva","total","monto","estado","estatus","etapa"
+  ];
+
+  const $ = id => document.getElementById(id);
+
+  function toast(msg){
+    const el = $("toast");
+    el.textContent = msg;
+    el.style.display = "block";
+    setTimeout(() => el.style.display = "none", 4500);
+  }
+
+  function setPill(el, text, mode){
+    el.textContent = text;
+    el.className = "pill " + (mode || "");
+  }
+
+  function updateDiagnostics(result){
+    $("diagCollection").textContent = $("collectionName").value.trim() || "—";
+    $("diagUser").textContent = currentUser?.email || "No autenticado";
+    if(result) $("diagResult").textContent = result;
+  }
+
+  async function login(){
+    try{ await signInWithPopup(auth, provider); }
+    catch(err){ toast("No se pudo iniciar sesión: " + err.message); }
+  }
+
+  async function logout(){ await signOut(auth); }
+
+  $("loginBtn").addEventListener("click", login);
+  $("logoutBtn").addEventListener("click", logout);
+
+  onAuthStateChanged(auth, user => {
+    currentUser = user;
+    updateDiagnostics();
+
+    if(user){
+      $("userPill").textContent = user.email || "Usuario autenticado";
+      $("loginBtn").classList.add("hidden");
+      $("logoutBtn").classList.remove("hidden");
+      setPill($("connectionPill"), "Usuario autenticado", "ok");
+      loadRows();
+    }else{
+      $("userPill").textContent = "Usuario no autenticado";
+      $("loginBtn").classList.remove("hidden");
+      $("logoutBtn").classList.add("hidden");
+      setPill($("connectionPill"), "Esperando login", "warn");
+      rawRows = [];
+      filteredRows = [];
+      currentColumns = [];
+      renderTable();
+      renderKpis();
+      updateDiagnostics("Pendiente");
+    }
+  });
+
+  function asDate(value){
+    if(!value) return null;
+    if(value?.toDate) return value.toDate();
+    if(value?.seconds) return new Date(value.seconds * 1000);
+    if(typeof value === "string"){
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+    if(value instanceof Date) return value;
+    return null;
+  }
+
+  function formatDate(value){
+    const d = asDate(value);
+    if(!d) return value ?? "";
+    return d.toLocaleString("es-MX", { year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" });
+  }
+
+  function cleanValue(value){
+    if(value === null || value === undefined) return "";
+    if(value?.toDate || value?.seconds) return formatDate(value);
+    if(Array.isArray(value)) return value.map(v => typeof v === "object" ? JSON.stringify(v) : v).join(" | ");
+    if(typeof value === "object") return JSON.stringify(value);
+    return value;
+  }
+
+  function escapeHtml(value){
+    return String(value ?? "").replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s]));
+  }
+
+  function money(value){
+    const n = Number(String(value ?? "").replace(/[^\d.-]/g,""));
+    if(!Number.isFinite(n)) return "$0";
+    return n.toLocaleString("es-CL", { style:"currency", currency:"CLP", maximumFractionDigits:0 });
+  }
+
+  function flattenDoc(doc){
+    const row = { ...doc };
+
+    if(doc.form && typeof doc.form === "object"){
+      Object.keys(doc.form).forEach(k => {
+        if(row[k] === undefined) row[k] = doc.form[k];
+        row["form_" + k] = doc.form[k];
+      });
+    }
+
+    if(Array.isArray(doc.items)){
+      row.items_resumen = doc.items.map(item => {
+        if(typeof item !== "object") return String(item);
+        return item.nombre || item.descripcion || item.prueba || item.producto || JSON.stringify(item);
+      }).join(" | ");
+
+      row.items_cantidad = doc.items.length;
+
+      row.items_total = doc.items.reduce((acc, item) => {
+        if(!item || typeof item !== "object") return acc;
+        const possible = item.total ?? item.precio ?? item.monto ?? item.importe ?? item.subtotal ?? 0;
+        const n = Number(String(possible).replace(/[^\d.-]/g,""));
+        return acc + (Number.isFinite(n) ? n : 0);
+      }, 0);
+    }
+
+    if(!row.total && row.items_total) row.total = row.items_total;
+
+    return row;
+  }
+
+  function getAmount(row){
+    const keys = ["total","monto","precio","importe","subtotal","valor","amount","grandTotal","totalCLP","items_total"];
+    for(const k of keys){
+      const n = Number(String(row[k] ?? "").replace(/[^\d.-]/g,""));
+      if(Number.isFinite(n) && n > 0) return n;
+    }
+    return 0;
+  }
+
+  function getStatus(row){
+    return row.estado || row.estatus || row.etapa || row.status || row.seguimientoEstado || "Sin estatus";
+  }
+
+  function getPatient(row){
+    return row.paciente || row.nombrePaciente || row.cliente || row.nombre || row.patient || row.contacto || "";
+  }
+
+  function getRowDate(row){
+    return asDate(row.fecha || row.createdAtLocal || row.createdAt || row.fechaCreacion || row.updatedAt);
+  }
+
+  function detectColumns(rows){
+    const keys = new Set();
+    rows.forEach(r => Object.keys(r).forEach(k => keys.add(k)));
+    const ordered = priorityColumns.filter(k => keys.has(k));
+    const rest = [...keys].filter(k => !ordered.includes(k)).sort();
+    return [...ordered, ...rest];
+  }
+
+  async function getSnapshot(collectionName, dateField, rowLimit){
+    if(dateField){
+      const orderedSnap = await getDocs(query(collection(db, collectionName), orderBy(dateField, "desc"), limit(rowLimit)));
+      if(!orderedSnap.empty) return orderedSnap;
+
+      // Si la consulta ordenada regresa 0, se intenta sin ordenar.
+      return await getDocs(query(collection(db, collectionName), limit(rowLimit)));
+    }
+
+    return await getDocs(query(collection(db, collectionName), limit(rowLimit)));
+  }
+
+  async function loadRows(){
+    if(!currentUser){
+      toast("Primero inicia sesión con Google.");
+      return;
+    }
+
+    const collectionName = $("collectionName").value.trim() || "cotizaciones";
+    const dateField = $("dateField").value;
+    const rowLimit = Number($("limitRows").value || 300);
+
+    updateDiagnostics("Leyendo Firestore...");
+    setPill($("connectionPill"), "Leyendo Firestore", "warn");
+
+    try{
+      const snap = await getSnapshot(collectionName, dateField, rowLimit);
+
+      rawRows = snap.docs.map(docSnap => flattenDoc({ id: docSnap.id, ...docSnap.data() }));
+      currentColumns = detectColumns(rawRows);
+
+      buildStatusFilter(rawRows);
+      applyFilters();
+
+      setPill($("connectionPill"), "Firebase conectado", "ok");
+      updateDiagnostics(`${rawRows.length} registros encontrados`);
+
+      if(rawRows.length === 0){
+        toast("Conectó a Firebase Chile, pero la consulta no trajo documentos. Revisa el nombre de colección.");
+      }else{
+        toast(`Se cargaron ${rawRows.length} cotizaciones.`);
+      }
+    }catch(err){
+      console.error(err);
+      rawRows = [];
+      filteredRows = [];
+      currentColumns = [];
+      renderTable();
+      renderKpis();
+
+      setPill($("connectionPill"), "Sin permisos", "bad");
+      updateDiagnostics("Error: " + err.message);
+
+      $("tableBody").innerHTML = `
+        <tr>
+          <td class="empty">
+            Firestore bloqueó la lectura de <b>${escapeHtml(collectionName)}</b> para <b>${escapeHtml(currentUser?.email || "este usuario")}</b>.<br>
+            Revisa reglas de Firebase o que Google Authentication esté activo.
+          </td>
+        </tr>`;
+
+      toast("Firestore no permitió leer los datos.");
+    }
+  }
+
+  function buildStatusFilter(rows){
+    const select = $("statusFilter");
+    const current = select.value;
+    const statuses = [...new Set(rows.map(getStatus).filter(Boolean))].sort();
+    select.innerHTML = `<option value="">Todos</option>` + statuses.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    select.value = current;
+  }
+
+  function applyFilters(){
+    const text = $("searchInput").value.toLowerCase().trim();
+    const from = $("dateFrom").value ? new Date($("dateFrom").value + "T00:00:00") : null;
+    const to = $("dateTo").value ? new Date($("dateTo").value + "T23:59:59") : null;
+    const status = $("statusFilter").value;
+
+    filteredRows = rawRows.filter(row => {
+      const blob = JSON.stringify(row).toLowerCase();
+      const d = getRowDate(row);
+      return (!text || blob.includes(text)) &&
+             (!from || (d && d >= from)) &&
+             (!to || (d && d <= to)) &&
+             (!status || getStatus(row) === status);
+    });
+
+    renderTable();
+    renderKpis();
+  }
+
+  function renderKpis(){
+    $("kpiTotal").textContent = filteredRows.length.toLocaleString("es-MX");
+    $("kpiAmount").textContent = money(filteredRows.reduce((acc,row) => acc + getAmount(row), 0));
+    $("kpiPatients").textContent = new Set(filteredRows.map(getPatient).filter(Boolean)).size.toLocaleString("es-MX");
+
+    const counts = {};
+    filteredRows.forEach(r => counts[getStatus(r)] = (counts[getStatus(r)] || 0) + 1);
+    const top = Object.entries(counts).sort((a,b) => b[1] - a[1])[0];
+    $("kpiStatus").textContent = top ? top[0] : "—";
+  }
+
+  function renderTable(){
+    const head = $("tableHead");
+    const body = $("tableBody");
+
+    $("rowStatus").textContent = `${filteredRows.length.toLocaleString("es-MX")} de ${rawRows.length.toLocaleString("es-MX")} registros`;
+
+    if(!filteredRows.length){
+      head.innerHTML = "";
+      body.innerHTML = `<tr><td class="empty">${currentUser ? "No hay datos cargados con la colección o filtros seleccionados." : "Inicia sesión y presiona “Actualizar”."}</td></tr>`;
+      return;
+    }
+
+    head.innerHTML = currentColumns.map(c => `<th>${escapeHtml(c)}</th>`).join("");
+
+    body.innerHTML = filteredRows.map(row => {
+      return `<tr>` + currentColumns.map(col => {
+        let value = cleanValue(row[col]);
+        const lower = col.toLowerCase();
+
+        if(["total","monto","precio","importe","subtotal","iva","valor","amount","grandtotal","totalclp","items_total"].includes(lower)){
+          const n = Number(String(row[col] ?? "").replace(/[^\d.-]/g,""));
+          value = Number.isFinite(n) ? money(n) : value;
+        }
+
+        if(["estado","estatus","etapa","status","seguimientoestado"].includes(lower)){
+          const cls = /acept|pag|cerr|aprob/i.test(value) ? "ok" :
+                      /pend|proceso|valid|muestra|curso/i.test(value) ? "warn" :
+                      /cancel|rech/i.test(value) ? "danger" : "";
+          return `<td><span class="badge ${cls}">${escapeHtml(value)}</span></td>`;
+        }
+
+        return `<td>${escapeHtml(value)}</td>`;
+      }).join("") + `</tr>`;
+    }).join("");
+  }
+
+  async function downloadExcel(){
+    if(!filteredRows.length){
+      toast("No hay registros para descargar.");
+      return;
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "Dashboard Cotizaciones Nomad Chile";
+    workbook.created = new Date();
+
+    const exportColumns = [
+      { header:"Folio", key:"folio", width:18 },
+      { header:"Fecha", key:"fecha", width:14 },
+      { header:"Creación", key:"createdAtLocal", width:22 },
+      { header:"Paciente", key:"paciente", width:24 },
+      { header:"Médico", key:"medico", width:24 },
+      { header:"Institución", key:"institucion", width:26 },
+      { header:"Contacto", key:"contacto", width:18 },
+      { header:"Email médico", key:"emailMed", width:28 },
+      { header:"Email paciente", key:"emailPac", width:28 },
+      { header:"Notas", key:"notas", width:34 },
+      { header:"Servicios / pruebas", key:"items_resumen", width:48 },
+      { header:"Cantidad", key:"items_cantidad", width:12 },
+      { header:"Total items", key:"items_total", width:16 },
+      { header:"Total", key:"total", width:16 }
+    ];
+
+    const sheet = workbook.addWorksheet("Cotizaciones", {
+      views: [{ state: "frozen", ySplit: 4 }]
+    });
+
+    exportColumns.forEach((col, index) => {
+      sheet.getColumn(index + 1).width = col.width;
+    });
+
+    sheet.mergeCells("A1:N1");
+    sheet.getCell("A1").value = "Dashboard de Cotizaciones · Nomad Chile";
+    sheet.getCell("A1").font = { bold: true, size: 16, color: { argb: "FFFFFFFF" } };
+    sheet.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF123C69" } };
+    sheet.getCell("A1").alignment = { vertical: "middle", horizontal: "center" };
+    sheet.getRow(1).height = 28;
+
+    sheet.mergeCells("A2:N2");
+    sheet.getCell("A2").value = `Proyecto: cotizador-nomad-chile | Colección: ${$("collectionName").value.trim() || "cotizaciones"} | Registros: ${filteredRows.length} | Exportado: ${new Date().toLocaleString("es-MX")}`;
+    sheet.getCell("A2").font = { size: 10, color: { argb: "FF475467" } };
+    sheet.getCell("A2").alignment = { vertical: "middle", horizontal: "center" };
+    sheet.getRow(2).height = 20;
+
+    sheet.getRow(3).height = 8;
+
+    const headerRow = sheet.getRow(4);
+    exportColumns.forEach((col, index) => {
+      const cell = headerRow.getCell(index + 1);
+      cell.value = col.header;
+      cell.font = { bold: true, color: { argb: "FF000000" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFBFD7EA" } };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: false };
+      cell.border = {
+        top:{style:"thin",color:{argb:"FF7A869A"}},
+        left:{style:"thin",color:{argb:"FF7A869A"}},
+        bottom:{style:"thin",color:{argb:"FF7A869A"}},
+        right:{style:"thin",color:{argb:"FF7A869A"}}
+      };
+    });
+    headerRow.height = 22;
+
+    filteredRows.forEach(row => {
+      const added = sheet.addRow(exportColumns.map(col => {
+        let value = cleanValue(row[col.key]);
+        if(["items_total","total"].includes(col.key)){
+          const n = Number(String(row[col.key] ?? "").replace(/[^\\d.-]/g,""));
+          value = Number.isFinite(n) ? n : "";
+        }
+        return value;
+      }));
+
+      added.height = 24;
+
+      added.eachCell((cell, colNumber) => {
+        const key = exportColumns[colNumber - 1]?.key || "";
+        const isMoney = ["items_total","total"].includes(key);
+        const isLong = ["notas","items_resumen"].includes(key);
+
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: "center",
+          wrapText: false,
+          shrinkToFit: isLong
+        };
+
+        cell.font = { size: 10, color: { argb: "FF101828" } };
+
+        cell.border = {
+          top:{style:"thin",color:{argb:"FFE4E7EC"}},
+          left:{style:"thin",color:{argb:"FFE4E7EC"}},
+          bottom:{style:"thin",color:{argb:"FFE4E7EC"}},
+          right:{style:"thin",color:{argb:"FFE4E7EC"}}
+        };
+
+        if(isMoney){
+          cell.numFmt = '$#,##0';
+        }
+      });
+    });
+
+    sheet.autoFilter = {
+      from: { row: 4, column: 1 },
+      to: { row: 4, column: exportColumns.length }
+    };
+
+    sheet.getColumn(12).numFmt = '0';
+    sheet.getColumn(13).numFmt = '$#,##0';
+    sheet.getColumn(14).numFmt = '$#,##0';
+
+    const full = workbook.addWorksheet("Datos completos", {
+      views: [{ state: "frozen", ySplit: 1 }]
+    });
+
+    full.columns = currentColumns.map(c => ({
+      header: c,
+      key: c,
+      width: Math.max(12, Math.min(24, c.length + 4))
+    }));
+
+    filteredRows.forEach(row => {
+      const clean = {};
+      currentColumns.forEach(col => clean[col] = cleanValue(row[col]));
+      full.addRow(clean);
+    });
+
+    full.getRow(1).height = 22;
+    full.getRow(1).eachCell(cell => {
+      cell.font = { bold: true, color: { argb: "FF000000" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFBFD7EA" } };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: false };
+      cell.border = {
+        top:{style:"thin",color:{argb:"FF7A869A"}},
+        left:{style:"thin",color:{argb:"FF7A869A"}},
+        bottom:{style:"thin",color:{argb:"FF7A869A"}},
+        right:{style:"thin",color:{argb:"FF7A869A"}}
+      };
+    });
+
+    full.eachRow((row, rowNumber) => {
+      if(rowNumber > 1) row.height = 20;
+      row.eachCell(cell => {
+        cell.alignment = { vertical: "middle", horizontal: "center", wrapText: false, shrinkToFit: true };
+        cell.font = { size: 9, color: { argb: "FF101828" } };
+        cell.border = {
+          top:{style:"thin",color:{argb:"FFE4E7EC"}},
+          left:{style:"thin",color:{argb:"FFE4E7EC"}},
+          bottom:{style:"thin",color:{argb:"FFE4E7EC"}},
+          right:{style:"thin",color:{argb:"FFE4E7EC"}}
+        };
+      });
+    });
+
+    full.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: 1, column: currentColumns.length }
+    };
+
+    const resumen = workbook.addWorksheet("Resumen");
+    resumen.columns = [
+      { header:"Indicador", key:"indicador", width:34 },
+      { header:"Valor", key:"valor", width:34 }
+    ];
+
+    resumen.addRows([
+      { indicador:"Proyecto Firebase", valor:"cotizador-nomad-chile" },
+      { indicador:"Colección", valor:$("collectionName").value.trim() || "cotizaciones" },
+      { indicador:"Registros exportados", valor:filteredRows.length },
+      { indicador:"Monto total detectado", valor:filteredRows.reduce((a,r)=>a+getAmount(r),0) },
+      { indicador:"Pacientes / clientes únicos", valor:new Set(filteredRows.map(getPatient).filter(Boolean)).size },
+      { indicador:"Usuario exportador", valor:currentUser?.email || "" },
+      { indicador:"Fecha de exportación", valor:new Date().toLocaleString("es-MX") }
+    ]);
+
+    resumen.getRow(1).eachCell(cell => {
+      cell.font = { bold:true, color:{ argb:"FF000000" } };
+      cell.fill = { type:"pattern", pattern:"solid", fgColor:{ argb:"FFBFD7EA" } };
+      cell.alignment = { horizontal:"center", vertical:"middle" };
+      cell.border = {
+        top:{style:"thin",color:{argb:"FF7A869A"}},
+        left:{style:"thin",color:{argb:"FF7A869A"}},
+        bottom:{style:"thin",color:{argb:"FF7A869A"}},
+        right:{style:"thin",color:{argb:"FF7A869A"}}
+      };
+    });
+
+    resumen.eachRow((row, rowNumber) => {
+      row.height = rowNumber === 1 ? 22 : 20;
+      row.eachCell(cell => {
+        cell.alignment = { vertical: "middle", horizontal: "center", wrapText: false };
+        cell.border = {
+          top:{style:"thin",color:{argb:"FFE4E7EC"}},
+          left:{style:"thin",color:{argb:"FFE4E7EC"}},
+          bottom:{style:"thin",color:{argb:"FFE4E7EC"}},
+          right:{style:"thin",color:{argb:"FFE4E7EC"}}
+        };
+      });
+    });
+    resumen.getCell("B4").numFmt = '$#,##0';
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    saveAs(new Blob([buffer]), `cotizaciones_nomad_chile_${new Date().toISOString().slice(0,10)}.xlsx`);
+  }
+
+  $("reloadBtn").addEventListener("click", loadRows);
+  $("excelBtn").addEventListener("click", downloadExcel);
+
+  ["searchInput","dateFrom","dateTo","statusFilter"].forEach(id => {
+    $(id).addEventListener("input", applyFilters);
+  });
+
+  $("collectionName").addEventListener("input", () => updateDiagnostics());
+  ["dateField","limitRows"].forEach(id => {
+    $(id).addEventListener("change", loadRows);
+  });
+</script>
+</body>
+</html>
