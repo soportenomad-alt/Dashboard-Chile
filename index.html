@@ -9,6 +9,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
   <style>
     :root{
       --bg:#f6f8fb;--card:#fff;--ink:#172033;--muted:#667085;--line:#e7ebf2;
@@ -47,9 +49,11 @@
     .toolbar{padding:16px;display:grid;grid-template-columns:1.3fr .8fr .8fr .7fr auto auto;gap:12px;align-items:end;margin:16px 0}
     .table-card{overflow:hidden}.table-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}.table-title{font-weight:800}.status{font-size:12px;color:var(--muted)}
     .table-wrap{overflow:auto;max-height:64vh}table{width:100%;border-collapse:separate;border-spacing:0;min-width:1300px}
-    th{position:sticky;top:0;z-index:2;background:#f8fafc;color:#1d2939;font-size:12px;text-transform:uppercase;letter-spacing:.04em;text-align:left;padding:12px;border-bottom:1px solid var(--line)}
-    td{padding:12px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}tr:hover td{background:#fbfdff}
-    .badge{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#f2f4f7;color:#344054}.badge.ok{background:#ecfdf3;color:#027a48}.badge.warn{background:#fffaeb;color:#b54708}.badge.danger{background:#fef3f2;color:#b42318}
+    th{position:sticky;top:0;z-index:2;background:#f8fafc;color:#1d2939;font-size:10px;text-transform:uppercase;letter-spacing:.04em;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+    td{padding:8px 10px;border-bottom:1px solid var(--line);font-size:11px;vertical-align:middle;white-space:nowrap}tr:hover td{background:#fbfdff}
+    .col-long{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .col-money{text-align:right;font-family:monospace;font-weight:600}
+    .badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:700;background:#f2f4f7;color:#344054}.badge.ok{background:#ecfdf3;color:#027a48}.badge.warn{background:#fffaeb;color:#b54708}.badge.danger{background:#fef3f2;color:#b42318}
     .empty{padding:36px;text-align:center;color:var(--muted);line-height:1.6}.toast{position:fixed;right:22px;bottom:22px;background:#101828;color:#fff;padding:14px 16px;border-radius:16px;box-shadow:var(--shadow);display:none;max-width:520px;font-size:13px;z-index:10}
     @media(max-width:1080px){.grid,.diagnostic{grid-template-columns:1fr 1fr}.toolbar,.config-grid{grid-template-columns:1fr 1fr}.topbar{align-items:flex-start;flex-direction:column}.actions{justify-content:flex-start}}
     @media(max-width:620px){.shell{padding:16px}.grid,.toolbar,.config-grid,.diagnostic{grid-template-columns:1fr}h1{font-size:23px}}
@@ -106,6 +110,11 @@
             <option value="1000">1000</option>
           </select>
         </div>
+        <div>
+          <label>Meta Foundation (Mes)</label>
+          <input id="foundationGoal" type="number" value="13" />
+          <div class="hint">Ejemplo: Mayo = 13. Usado para comparativa.</div>
+        </div>
       </div>
     </section>
 
@@ -116,11 +125,15 @@
       <div class="diag-item"><div class="diag-label">Resultado</div><div class="diag-value" id="diagResult">Pendiente</div></div>
     </section>
 
-    <section class="grid">
       <div class="card kpi"><div class="label">Cotizaciones</div><div class="value" id="kpiTotal">0</div><div class="small">Registros cargados</div></div>
-      <div class="card kpi"><div class="label">Monto total</div><div class="value" id="kpiAmount">$0</div><div class="small">Suma detectada</div></div>
-      <div class="card kpi"><div class="label">Pacientes / clientes</div><div class="value" id="kpiPatients">0</div><div class="small">Únicos detectados</div></div>
-      <div class="card kpi"><div class="label">Estatus más común</div><div class="value" id="kpiStatus">—</div><div class="small">Según etapa / estado</div></div>
+      <div class="card kpi"><div class="label">Tasa de Conversión</div><div class="value" id="kpiConvRate">0%</div><div class="small" id="kpiConvCount">0 ventas confirmadas</div></div>
+      <div class="card kpi"><div class="label">Ingreso por Ventas</div><div class="value" id="kpiSalesIncome">$0</div><div class="small">Solo ventas confirmadas</div></div>
+      <div class="card kpi" style="background: linear-gradient(135deg, #fff, #f0f7ff); border: 1px solid var(--primary2);"><div class="label" style="color:var(--primary2)">Foundation: Ventas / Meta</div><div class="value" id="kpiFoundation">0 / 13</div><div class="small" id="kpiFoundationQuoted">Cotizados: 0</div></div>
+    </section>
+
+    <section class="grid" style="grid-template-columns: repeat(2, 1fr);">
+      <div class="card kpi" style="padding:14px"><div class="label">Monto total cotizado</div><div class="value" style="font-size:20px" id="kpiAmount">$0</div></div>
+      <div class="card kpi" style="padding:14px"><div class="label">Estatus más común</div><div class="value" style="font-size:20px" id="kpiStatus">—</div></div>
     </section>
 
     <section class="card toolbar">
@@ -151,7 +164,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
   import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-  import { getFirestore, collection, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+  import { getFirestore, collection, query, orderBy, limit, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyBXahr2H4b47gxzUw0u048727J53lEXmdM",
@@ -174,6 +187,7 @@
 
   const priorityColumns = [
     "id","folio","fecha","createdAtLocal",
+    "esVenta","pagoStatus","pagoFecha",
     "paciente","medico","institucion","contacto","emailMed","emailPac","notas",
     "items_resumen","items_cantidad","items_total",
     "subtotal","iva","total","monto","estado","estatus","etapa"
@@ -248,7 +262,8 @@
   function formatDate(value){
     const d = asDate(value);
     if(!d) return value ?? "";
-    return d.toLocaleString("es-MX", { year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" });
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
   function cleanValue(value){
@@ -422,14 +437,57 @@
   }
 
   function renderKpis(){
-    $("kpiTotal").textContent = filteredRows.length.toLocaleString("es-MX");
+    const total = filteredRows.length;
+    $("kpiTotal").textContent = total.toLocaleString("es-MX");
+    
+    // Sales Logic
+    const soldRows = filteredRows.filter(r => r.esVenta === true || r.esVenta === "true" || /acept|pag|cerr|aprob|proceso|curso|muestra|confirm/i.test(getStatus(r)));
+    const soldCount = soldRows.length;
+    const convRate = total > 0 ? (soldCount / total) * 100 : 0;
+    
+    $("kpiConvRate").textContent = convRate.toFixed(1) + "%";
+    $("kpiConvCount").textContent = `${soldCount} ventas confirmadas`;
+    
+    const salesIncome = soldRows.reduce((acc, row) => acc + getAmount(row), 0);
+    $("kpiSalesIncome").textContent = money(salesIncome);
+    
+    // Foundation Logic
+    const isFoundation = r => (r.items_resumen || "").toLowerCase().includes("foundation");
+    const foundationQuoted = filteredRows.filter(isFoundation).length;
+    const foundationSold = soldRows.filter(isFoundation).length;
+    const goal = Number($("foundationGoal").value || 13);
+    
+    $("kpiFoundation").textContent = `${foundationSold} / ${goal}`;
+    $("kpiFoundationQuoted").textContent = `Cotizados: ${foundationQuoted}`;
+    $("kpiFoundation").parentElement.querySelector(".label").textContent = `Foundation: Ventas / Meta (${Math.round((foundationSold/goal)*100)}%)`;
+
+    // Global
     $("kpiAmount").textContent = money(filteredRows.reduce((acc,row) => acc + getAmount(row), 0));
-    $("kpiPatients").textContent = new Set(filteredRows.map(getPatient).filter(Boolean)).size.toLocaleString("es-MX");
 
     const counts = {};
     filteredRows.forEach(r => counts[getStatus(r)] = (counts[getStatus(r)] || 0) + 1);
     const top = Object.entries(counts).sort((a,b) => b[1] - a[1])[0];
     $("kpiStatus").textContent = top ? top[0] : "—";
+  }
+
+  async function updateRowField(id, field, value){
+    if(!id) return;
+    try {
+      const collectionName = $("collectionName").value.trim() || "cotizaciones";
+      const docRef = doc(db, collectionName, id);
+      await updateDoc(docRef, { [field]: value });
+      toast("Guardado con éxito");
+      
+      // Update local data
+      const idx = rawRows.findIndex(r => r.id === id);
+      if(idx !== -1) {
+        rawRows[idx][field] = value;
+        applyFilters();
+      }
+    } catch(err) {
+      console.error(err);
+      toast("Error al guardar: " + err.message);
+    }
   }
 
   function renderTable(){
@@ -444,29 +502,246 @@
       return;
     }
 
-    head.innerHTML = currentColumns.map(c => `<th>${escapeHtml(c)}</th>`).join("");
+    const headerMap = {
+      id: "Acción", folio: "Folio", fecha: "Fecha", createdAtLocal: "Creación",
+      esVenta: "Venta?", pagoStatus: "Pago", pagoFecha: "Fecha Pago",
+      paciente: "Paciente", medico: "Médico", institucion: "Inst.", contacto: "Contacto",
+      emailMed: "Email Med.", emailPac: "Email Pac.", notas: "Notas",
+      items_resumen: "Resumen Items", items_cantidad: "Cant", items_total: "Subtotal Items",
+      subtotal: "Subtotal", iva: "IVA", total: "Total", monto: "Monto",
+      estado: "Estado", estatus: "Estatus", etapa: "Etapa"
+    };
+
+    head.innerHTML = currentColumns.map(c => `<th class="${["total","monto","precio","importe","subtotal","iva","valor","amount","grandtotal","totalclp","items_total"].includes(c.toLowerCase()) ? 'col-money' : ''}">${escapeHtml(headerMap[c] || c)}</th>`).join("");
 
     body.innerHTML = filteredRows.map(row => {
+      const isSold = row.esVenta === true || row.esVenta === "true";
+      
       return `<tr>` + currentColumns.map(col => {
         let value = cleanValue(row[col]);
         const lower = col.toLowerCase();
+        let cls = "";
+
+        if(lower === "esventa") {
+          return `<td>
+            <select onchange="updateRowField('${row.id}', 'esVenta', this.value === 'true')" style="height:24px; font-size:10px; width:75px; padding:0 2px; border-radius:6px">
+              <option value="false" ${!isSold ? 'selected' : ''}>No</option>
+              <option value="true" ${isSold ? 'selected' : ''}>Vendido</option>
+            </select>
+          </td>`;
+        }
+
+        if(lower === "pagostatus") {
+          return `<td>
+            <select onchange="updateRowField('${row.id}', 'pagoStatus', this.value)" style="height:24px; font-size:10px; width:85px; padding:0 2px; border-radius:6px">
+              <option value="Pendiente" ${value === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+              <option value="Parcial" ${value === 'Parcial' ? 'selected' : ''}>Parcial</option>
+              <option value="Total" ${value === 'Total' ? 'selected' : ''}>Total</option>
+            </select>
+          </td>`;
+        }
+
+        if(lower === "pagofecha") {
+          const dVal = row[col] ? new Date(row[col]).toISOString().split('T')[0] : "";
+          return `<td><input type="date" value="${dVal}" onchange="updateRowField('${row.id}', 'pagoFecha', this.value)" style="height:24px; font-size:10px; width:100px; padding:0 2px; border-radius:6px" /></td>`;
+        }
+
+        if(lower === "id") {
+          return `<td>
+            <button onclick="downloadPDF('${row.id}')" class="btn btn-primary" style="height:24px; padding:0 10px; font-size:10px; border-radius:8px" title="Descargar PDF">PDF</button>
+          </td>`;
+        }
 
         if(["total","monto","precio","importe","subtotal","iva","valor","amount","grandtotal","totalclp","items_total"].includes(lower)){
           const n = Number(String(row[col] ?? "").replace(/[^\d.-]/g,""));
           value = Number.isFinite(n) ? money(n) : value;
+          cls = "col-money";
         }
 
         if(["estado","estatus","etapa","status","seguimientoestado"].includes(lower)){
-          const cls = /acept|pag|cerr|aprob/i.test(value) ? "ok" :
-                      /pend|proceso|valid|muestra|curso/i.test(value) ? "warn" :
-                      /cancel|rech/i.test(value) ? "danger" : "";
-          return `<td><span class="badge ${cls}">${escapeHtml(value)}</span></td>`;
+          const badgeCls = /acept|pag|cerr|aprob|confirm/i.test(value) ? "ok" :
+                           /pend|proceso|valid|muestra|curso/i.test(value) ? "warn" :
+                           /cancel|rech/i.test(value) ? "danger" : "";
+          return `<td><span class="badge ${badgeCls}">${escapeHtml(value)}</span></td>`;
         }
 
-        return `<td>${escapeHtml(value)}</td>`;
+        if(["notas","items_resumen","emailmed","emailpac","paciente","medico","institucion"].includes(lower)) {
+          cls += " col-long";
+        }
+
+        return `<td class="${cls}" title="${escapeHtml(value)}">${escapeHtml(value)}</td>`;
       }).join("") + `</tr>`;
     }).join("");
   }
+
+  window.updateRowField = updateRowField;
+  window.downloadPDF = async function(id) {
+    const row = rawRows.find(r => r.id === id);
+    if(!row) return;
+    
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    const colors = {
+      navy: [10, 46, 92],
+      teal: [31, 111, 235],
+      grey: [248, 250, 252],
+      ink: [23, 32, 51],
+      muted: [102, 112, 133]
+    };
+    
+    // --- HEADER ---
+    // Background accent
+    doc.setFillColor(colors.navy[0], colors.navy[1], colors.navy[2]);
+    doc.rect(0, 0, 210, 15, 'F');
+    
+    // Logo and Title
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(24);
+    doc.setTextColor(colors.navy[0], colors.navy[1], colors.navy[2]);
+    doc.text("nomad", 15, 35);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(colors.teal[0], colors.teal[1], colors.teal[2]);
+    doc.text("genetics", 73, 35);
+    
+    doc.setFontSize(28);
+    doc.setTextColor(colors.navy[0], colors.navy[1], colors.navy[2]);
+    doc.setFont("helvetica", "bold");
+    doc.text("COTIZACIÓN", 195, 35, { align: "right" });
+    
+    // Folio / Date Info Bar
+    doc.setFillColor(242, 244, 247);
+    doc.rect(15, 45, 180, 10, 'F');
+    doc.setFontSize(9);
+    doc.setTextColor(colors.ink[0], colors.ink[1], colors.ink[2]);
+    doc.setFont("helvetica", "bold");
+    doc.text(`FOLIO: ${row.folio || row.id.slice(0,8)}`, 20, 51.5);
+    doc.text(`FECHA DE EMISIÓN: ${formatDate(getRowDate(row)).split(' ')[0]}`, 190, 51.5, { align: "right" });
+    
+    // --- INFO SECTIONS ---
+    let y = 70;
+    
+    // Patient Info
+    doc.setFontSize(10);
+    doc.setTextColor(colors.teal[0], colors.teal[1], colors.teal[2]);
+    doc.text("DATOS DEL PACIENTE", 15, y);
+    doc.setDrawColor(colors.teal[0], colors.teal[1], colors.teal[2]);
+    doc.line(15, y + 2, 95, y + 2);
+    
+    doc.setTextColor(colors.ink[0], colors.ink[1], colors.ink[2]);
+    doc.setFont("helvetica", "bold");
+    doc.text("Nombre:", 15, y + 8);
+    doc.setFont("helvetica", "normal");
+    doc.text(getPatient(row) || "N/A", 35, y + 8);
+    
+    doc.setFont("helvetica", "bold");
+    doc.text("Email:", 15, y + 14);
+    doc.setFont("helvetica", "normal");
+    doc.text(row.emailPac || "N/A", 35, y + 14);
+    
+    // Doctor / Institution Info
+    doc.setTextColor(colors.teal[0], colors.teal[1], colors.teal[2]);
+    doc.text("DATOS MÉDICOS / INSTITUCIÓN", 105, y);
+    doc.setDrawColor(colors.teal[0], colors.teal[1], colors.teal[2]);
+    doc.line(105, y + 2, 195, y + 2);
+    
+    doc.setTextColor(colors.ink[0], colors.ink[1], colors.ink[2]);
+    doc.setFont("helvetica", "bold");
+    doc.text("Médico:", 105, y + 8);
+    doc.setFont("helvetica", "normal");
+    doc.text(row.medico || "N/A", 125, y + 8);
+    
+    doc.setFont("helvetica", "bold");
+    doc.text("Institución:", 105, y + 14);
+    doc.setFont("helvetica", "normal");
+    doc.text(row.institucion || "N/A", 125, y + 14);
+    
+    // --- ITEMS TABLE ---
+    const items = row.items || [];
+    const tableData = items.map(it => [
+      it.codigo || it.sku || '-',
+      it.nombre || it.descripcion || it.prueba || 'Servicio',
+      '1',
+      money(it.precio || it.monto || 0)
+    ]);
+    
+    if(tableData.length === 0) {
+      tableData.push(['-', row.items_resumen || 'Servicio general', '1', money(getAmount(row))]);
+    }
+    
+    doc.autoTable({
+      startY: y + 25,
+      head: [['CÓDIGO', 'DESCRIPCIÓN DE EXAMEN / SERVICIO', 'CANT.', 'VALOR BRUTO']],
+      body: tableData,
+      theme: 'grid',
+      headStyles: { 
+        fillColor: colors.navy, 
+        textColor: 255, 
+        fontSize: 9, 
+        fontStyle: 'bold', 
+        halign: 'center' 
+      },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 25 },
+        1: { halign: 'left' },
+        2: { halign: 'center', cellWidth: 20 },
+        3: { halign: 'right', cellWidth: 35 }
+      },
+      styles: { fontSize: 9, cellPadding: 4 },
+      margin: { left: 15, right: 15 }
+    });
+    
+    let finalY = doc.lastAutoTable.finalY + 15;
+    
+    // --- TOTALS ---
+    const subtotal = row.subtotal || getAmount(row);
+    const iva = Math.round(subtotal * 0.19); // Chile 19%
+    const total = subtotal + iva;
+    
+    doc.setFontSize(10);
+    doc.setTextColor(colors.ink[0], colors.ink[1], colors.ink[2]);
+    
+    doc.setFont("helvetica", "normal");
+    doc.text("SUBTOTAL BRUTO:", 140, finalY);
+    doc.text(money(subtotal), 190, finalY, { align: "right" });
+    
+    doc.text("IVA (19%):", 140, finalY + 7);
+    doc.text(money(iva), 190, finalY + 7, { align: "right" });
+    
+    doc.setFillColor(colors.navy[0], colors.navy[1], colors.navy[2]);
+    doc.rect(135, finalY + 10, 60, 10, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text("TOTAL (CLP):", 140, finalY + 16.5);
+    doc.text(money(total), 190, finalY + 16.5, { align: "right" });
+    
+    // --- FOOTER / TERMS ---
+    y = 240;
+    doc.setFontSize(9);
+    doc.setTextColor(colors.navy[0], colors.navy[1], colors.navy[2]);
+    doc.setFont("helvetica", "bold");
+    doc.text("NOTAS Y CONDICIONES:", 15, y);
+    
+    doc.setFontSize(8);
+    doc.setTextColor(colors.muted[0], colors.muted[1], colors.muted[2]);
+    doc.setFont("helvetica", "normal");
+    const terms = [
+      "- Esta cotización tiene una validez de 15 días a partir de la fecha de emisión.",
+      "- Los precios incluyen IVA (19%).",
+      "- Los resultados serán entregados según los plazos establecidos para cada examen.",
+      "- Para coordinar su toma de muestra, favor contactar a backoffice@nomadgenetics.com"
+    ];
+    terms.forEach((line, idx) => {
+      doc.text(line, 15, y + 5 + (idx * 4));
+    });
+    
+    // Footer contact info
+    doc.setFontSize(7);
+    doc.text("Nomad Genetics Chile · Av. Providencia 1208, Santiago · www.nomadgenetics.cl", 105, 285, { align: "center" });
+    
+    doc.save(`Cotizacion_${row.folio || row.id}.pdf`);
+  };
 
   async function downloadExcel(){
     if(!filteredRows.length){
@@ -684,6 +959,7 @@
   });
 
   $("collectionName").addEventListener("input", () => updateDiagnostics());
+  $("foundationGoal").addEventListener("input", renderKpis);
   ["dateField","limitRows"].forEach(id => {
     $(id).addEventListener("change", loadRows);
   });
